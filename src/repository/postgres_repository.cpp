@@ -98,4 +98,30 @@ bool PostgresRepository::archiveGame(Id id) {
     return PQntuples(result.get()) == 1;
 }
 
+Id PostgresRepository::addClient(const Client& client) {
+    const auto result = query(
+        "INSERT INTO clients (name, phone) VALUES ($1, $2) RETURNING id",
+        {client.name(), client.phone()});
+
+    if (PQntuples(result.get()) != 1) {
+        throw std::runtime_error("PostgreSQL не вернул номер клиента.");
+    }
+
+    return std::stoll(PQgetvalue(result.get(), 0, 0));
+}
+
+std::vector<Client> PostgresRepository::listClients() {
+    const auto result = query(
+        "SELECT id, name, phone FROM clients ORDER BY id");
+
+    std::vector<Client> clients;
+    for (int row = 0; row < PQntuples(result.get()); ++row) {
+        clients.emplace_back(std::stoll(PQgetvalue(result.get(), row, 0)),
+                             PQgetvalue(result.get(), row, 1),
+                             PQgetvalue(result.get(), row, 2));
+    }
+
+    return clients;
+}
+
 } // namespace rental

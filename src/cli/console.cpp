@@ -1,11 +1,14 @@
 #include "cli/console.hpp"
 #include "service/catalog_service.hpp"
+#include "service/client_service.hpp"
 
 #include <charconv>
 #include <istream>
 #include <ostream>
 #include <stdexcept>
 #include <string>
+#include <system_error>
+#include <vector>
 
 namespace rental {
 namespace {
@@ -49,7 +52,8 @@ void printGames(std::ostream& output, const std::vector<Game>& games) {
 
 } // namespace
 
-void runConsole(CatalogService& catalog, std::istream& input, std::ostream& output) {
+void runConsole(CatalogService& catalog, ClientService& clients,
+                std::istream& input, std::ostream& output) {
     output << "Прокат настольных игр\n";
 
     for (;;) {
@@ -57,6 +61,8 @@ void runConsole(CatalogService& catalog, std::istream& input, std::ostream& outp
                   "2. Добавить игру\n"
                   "3. Редактировать игру\n"
                   "4. Удалить игру\n"
+                  "5. Зарегистрировать клиента\n"
+                  "6. Показать клиентов\n"
                   "0. Выйти\n";
 
         try {
@@ -65,6 +71,7 @@ void runConsole(CatalogService& catalog, std::istream& input, std::ostream& outp
             if (choice == "0") {
                 return;
             }
+
             if (choice == "1") {
                 printGames(output, catalog.listGames());
             } else if (choice == "2") {
@@ -82,8 +89,23 @@ void runConsole(CatalogService& catalog, std::istream& input, std::ostream& outp
                 const auto id = readGameId(input, output);
                 catalog.deleteGame(id);
                 output << "Игра удалена из каталога.\n";
+            } else if (choice == "5") {
+                const auto name = readLine(input, output, "Имя клиента: ");
+                const auto phone = readLine(input, output, "Телефон: ");
+                const auto id = clients.registerClient(name, phone);
+                output << "Клиент зарегистрирован. Номер #" << id << '\n';
+            } else if (choice == "6") {
+                const auto registered = clients.listClients();
+                if (registered.empty()) {
+                    output << "Клиенты пока не зарегистрированы.\n";
+                }
+
+                for (const auto& client : registered) {
+                    output << '#' << client.id() << " | " << client.name()
+                           << " | " << client.phone() << '\n';
+                }
             } else {
-                output << "Выберите пункт от 0 до 4.\n";
+                output << "Выберите пункт от 0 до 6.\n";
             }
         } catch (const EndOfInput&) {
             output << '\n';

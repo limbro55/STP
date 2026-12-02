@@ -5,7 +5,9 @@
 namespace rental {
 
 class CatalogService;
+class ClientService;
 
-void runConsole(CatalogService& catalog, std::istream& input, std::ostream& output);
+void runConsole(CatalogService& catalog, ClientService& clients,
+                std::istream& input, std::ostream& output);
 
 } // namespace rental

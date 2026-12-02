@@ -10,7 +10,8 @@ int main() {
     try {
         rental::PostgresRepository repository;
         rental::CatalogService catalog(repository);
-        rental::runConsole(catalog, std::cin, std::cout);
+        rental::ClientService clients(repository);
+        rental::runConsole(catalog, clients, std::cin, std::cout);
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << "Ошибка запуска: " << error.what() << '\n';

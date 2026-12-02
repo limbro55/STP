@@ -1,6 +1,7 @@
 #pragma once
 
 #include "service/catalog_service.hpp"
+#include "service/client_service.hpp"
 
 #include <libpq-fe.h>
 
@@ -10,7 +11,7 @@
 
 namespace rental {
 
-class PostgresRepository final : public CatalogRepository {
+class PostgresRepository final : public CatalogRepository, public ClientRepository {
 public:
     PostgresRepository();
 
@@ -18,6 +19,8 @@ public:
     std::vector<Game> listGames() override;
     bool updateGame(const Game& game) override;
     bool archiveGame(Id id) override;
+    Id addClient(const Client& client) override;
+    std::vector<Client> listClients() override;
 
 private:
     using Result = std::unique_ptr<PGresult, decltype(&PQclear)>;
