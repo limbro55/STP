@@ -66,6 +66,7 @@ void runConsole(CatalogService& catalog, ClientService& clients,
                   "6. Показать клиентов\n"
                   "7. Выдать игру\n"
                   "8. Принять возврат\n"
+                  "9. Показать историю проката\n"
                   "0. Выйти\n";
 
         try {
@@ -116,8 +117,29 @@ void runConsole(CatalogService& catalog, ClientService& clients,
                 const auto rentalId = readId(input, output, "Номер выдачи: ");
                 rentals.returnGame(rentalId);
                 output << "Возврат оформлен.\n";
+                        } else if (choice == "9") {
+                const auto history = rentals.history();
+
+                if (history.empty()) {
+                    output << "История проката пуста.\n";
+                }
+
+                for (const auto& entry : history) {
+                    const auto& loan = entry.rental;
+                    output << '#' << loan.id() << " | " << entry.gameTitle
+                           << " | " << entry.clientName
+                           << " | Выдача " << loan.issuedAt();
+
+                    if (loan.isActive()) {
+                        output << " | На руках";
+                    } else {
+                        output << " | Возврат " << *loan.returnedAt();
+                    }
+
+                    output << '\n';
+                }
             } else {
-                output << "Выберите пункт от 0 до 8.\n";
+                output << "Выберите пункт от 0 до 9.\n";
             }
         } catch (const EndOfInput&) {
             output << '\n';

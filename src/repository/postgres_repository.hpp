@@ -14,6 +14,7 @@ namespace rental {
 
 class PostgresRepository final : public CatalogRepository, public ClientRepository, public RentalRepository {
 public:
+    std::vector<RentalHistoryEntry> listRentalHistory() override;
     PostgresRepository();
 
     Id addGame(const Game& game) override;

@@ -203,4 +203,36 @@ std::vector<Client> PostgresRepository::listClients() {
     return clients;
 }
 
+std::vector<RentalHistoryEntry> PostgresRepository::listRentalHistory() {
+    const auto result = query(R"(
+        SELECT r.id, r.game_id, r.client_id,
+               r.issued_at, r.returned_at, g.title, c.name
+        FROM rentals AS r
+        JOIN games AS g ON g.id = r.game_id
+        JOIN clients AS c ON c.id = r.client_id
+        ORDER BY r.issued_at DESC, r.id DESC
+    )");
+
+    std::vector<RentalHistoryEntry> history;
+    for (int row = 0; row < PQntuples(result.get()); ++row) {
+        std::optional<std::string> returnedAt;
+        if (!PQgetisnull(result.get(), row, 4)) {
+            returnedAt = PQgetvalue(result.get(), row, 4);
+        }
+
+        history.push_back({
+            Rental(
+                std::stoll(PQgetvalue(result.get(), row, 0)),
+                std::stoll(PQgetvalue(result.get(), row, 1)),
+                std::stoll(PQgetvalue(result.get(), row, 2)),
+                PQgetvalue(result.get(), row, 3),
+                returnedAt),
+            PQgetvalue(result.get(), row, 5),
+            PQgetvalue(result.get(), row, 6)
+        });
+    }
+
+    return history;
+}
+
 } // namespace rental

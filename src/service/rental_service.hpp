@@ -3,11 +3,19 @@
 #include "domain/models.hpp"
 
 #include <stdexcept>
+#include <vector>
 
 namespace rental {
 
+struct RentalHistoryEntry{
+    Rental rental;
+    std::string gameTitle;
+    std::string clientName;
+};
+
 class RentalRepository {
 public:
+    virtual std::vector<RentalHistoryEntry> listRentalHistory() = 0;
     virtual ~RentalRepository() = default;
 
     virtual bool isGameAvailable(Id gameId) = 0;
@@ -17,6 +25,9 @@ public:
 
 class RentalService {
 public:
+    std::vector<RentalHistoryEntry> history() {
+    return repository_.listRentalHistory();
+}
     explicit RentalService(RentalRepository& repository)
         : repository_(repository) {}
 
