@@ -1,6 +1,19 @@
+#include "cli/console.hpp"
+#include "repository/postgres_repository.hpp"
+#include "service/catalog_service.hpp"
+
+#include <cstdlib>
+#include <exception>
 #include <iostream>
 
 int main() {
-    std::cout << "Прокат настольных игр\n";
-    return 0;
+    try {
+        rental::PostgresRepository repository;
+        rental::CatalogService catalog(repository);
+        rental::runConsole(catalog, std::cin, std::cout);
+        return EXIT_SUCCESS;
+    } catch (const std::exception& error) {
+        std::cerr << "Ошибка запуска: " << error.what() << '\n';
+        return EXIT_FAILURE;
+    }
 }
