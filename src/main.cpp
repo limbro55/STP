@@ -1,6 +1,7 @@
 #include "cli/console.hpp"
 #include "repository/postgres_repository.hpp"
 #include "service/catalog_service.hpp"
+#include "service/rental_service.hpp"
 
 #include <cstdlib>
 #include <exception>
@@ -11,7 +12,8 @@ int main() {
         rental::PostgresRepository repository;
         rental::CatalogService catalog(repository);
         rental::ClientService clients(repository);
-        rental::runConsole(catalog, clients, std::cin, std::cout);
+        rental::RentalService rentals(repository);
+    rental::runConsole(catalog, clients, rentals, std::cin, std::cout);
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
         std::cerr << "Ошибка запуска: " << error.what() << '\n';

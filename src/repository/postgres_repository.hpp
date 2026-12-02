@@ -2,6 +2,7 @@
 
 #include "service/catalog_service.hpp"
 #include "service/client_service.hpp"
+#include "service/rental_service.hpp"
 
 #include <libpq-fe.h>
 
@@ -11,7 +12,7 @@
 
 namespace rental {
 
-class PostgresRepository final : public CatalogRepository, public ClientRepository {
+class PostgresRepository final : public CatalogRepository, public ClientRepository, public RentalRepository {
 public:
     PostgresRepository();
 
@@ -21,8 +22,13 @@ public:
     bool archiveGame(Id id) override;
     Id addClient(const Client& client) override;
     std::vector<Client> listClients() override;
+    bool isGameAvailable(Id gameId) override;
+    Id issueGame(Id gameId, Id clientId) override;
+    bool returnGame(Id rentalId) override;
 
 private:
+    class Transaction;
+    bool lockCatalogGame(Id gameId);
     using Result = std::unique_ptr<PGresult, decltype(&PQclear)>;
 
     Result query(const char* sql,

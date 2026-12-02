@@ -4,6 +4,32 @@
 
 namespace rental {
 
+class PostgresRepository::Transaction {
+public:
+    explicit Transaction(PostgresRepository& repository)
+        : repository_(repository) {
+        repository_.query("BEGIN ISOLATION LEVEL READ COMMITTED");
+    }
+
+    Transaction(const Transaction&) = delete;
+    Transaction& operator=(const Transaction&) = delete;
+
+    ~Transaction() {
+        if (!committed_) {
+            Result rollback(PQexec(repository_.connection_.get(), "ROLLBACK"), PQclear);
+        }
+    }
+
+    void commit() {
+        repository_.query("COMMIT");
+        committed_ = true;
+    }
+
+private:
+    PostgresRepository& repository_;
+    bool committed_ = false;
+};
+
 PostgresRepository::PostgresRepository()
     : connection_(PQconnectdb("connect_timeout=5"), PQfinish) {
     if (!connection_) {
@@ -83,17 +109,70 @@ bool PostgresRepository::updateGame(const Game& game) {
     return PQntuples(result.get()) == 1;
 }
 
+bool PostgresRepository::lockCatalogGame(Id gameId) {
+    const auto result = query(
+        "SELECT id FROM games WHERE id = $1 AND archived_at IS NULL FOR UPDATE",
+        {std::to_string(gameId)});
+
+    return PQntuples(result.get()) == 1;
+}
+
 bool PostgresRepository::archiveGame(Id id) {
+    Transaction transaction(*this);
+    if (!lockCatalogGame(id) || !isGameAvailable(id)) {
+        return false;
+    }
+
+    const auto result = query(
+        "UPDATE games SET archived_at = clock_timestamp() WHERE id = $1 RETURNING id",
+        {std::to_string(id)});
+    transaction.commit();
+    return PQntuples(result.get()) == 1;
+}
+
+bool PostgresRepository::isGameAvailable(Id gameId) {
     const auto result = query(R"(
-        UPDATE games AS g
-        SET archived_at = clock_timestamp()
+        SELECT g.id
+        FROM games AS g
         WHERE g.id = $1 AND g.archived_at IS NULL
           AND NOT EXISTS (
               SELECT 1 FROM rentals AS r
               WHERE r.game_id = g.id AND r.returned_at IS NULL
           )
-        RETURNING g.id
-    )", {std::to_string(id)});
+    )", {std::to_string(gameId)});
+
+    return PQntuples(result.get()) == 1;
+}
+
+Id PostgresRepository::issueGame(Id gameId, Id clientId) {
+    Transaction transaction(*this);
+
+    if (!lockCatalogGame(gameId) || !isGameAvailable(gameId)) {
+        throw std::runtime_error("Игра отсутствует в каталоге или уже выдана.");
+    }
+
+    const auto result = query(R"(
+        INSERT INTO rentals (game_id, client_id)
+        SELECT $1, id FROM clients WHERE id = $2
+        RETURNING id
+    )", {std::to_string(gameId), std::to_string(clientId)});
+
+    if (PQntuples(result.get()) != 1) {
+        throw std::runtime_error("Клиент с таким номером не найден.");
+    }
+
+    const auto id = std::stoll(PQgetvalue(result.get(), 0, 0));
+    transaction.commit();
+    return id;
+}
+
+bool PostgresRepository::returnGame(Id rentalId) {
+    const auto result = query(R"(
+        UPDATE rentals
+        SET returned_at = GREATEST(clock_timestamp(), issued_at)
+        WHERE id = $1 AND returned_at IS NULL
+        RETURNING id
+    )", {std::to_string(rentalId)});
 
     return PQntuples(result.get()) == 1;
 }

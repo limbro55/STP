@@ -1,6 +1,7 @@
 #include "cli/console.hpp"
 #include "service/catalog_service.hpp"
 #include "service/client_service.hpp"
+#include "service/rental_service.hpp"
 
 #include <charconv>
 #include <istream>
@@ -24,14 +25,14 @@ std::string readLine(std::istream& input, std::ostream& output, const char* prom
     return line;
 }
 
-Id readGameId(std::istream& input, std::ostream& output) {
-    const auto text = readLine(input, output, "Номер игры: ");
+Id readId(std::istream& input, std::ostream& output, const char* prompt) {
+    const auto text = readLine(input, output, prompt);
     const auto* end = text.data() + text.size();
 
     Id id{};
     const auto [position, error] = std::from_chars(text.data(), end, id);
     if (error != std::errc{} || position != end || id <= 0) {
-        throw std::invalid_argument("Введите положительный номер игры.");
+        throw std::invalid_argument("Введите положительный номер.");
     }
     return id;
 }
@@ -53,7 +54,7 @@ void printGames(std::ostream& output, const std::vector<Game>& games) {
 } // namespace
 
 void runConsole(CatalogService& catalog, ClientService& clients,
-                std::istream& input, std::ostream& output) {
+                RentalService& rentals, std::istream& input, std::ostream& output) {
     output << "Прокат настольных игр\n";
 
     for (;;) {
@@ -63,6 +64,8 @@ void runConsole(CatalogService& catalog, ClientService& clients,
                   "4. Удалить игру\n"
                   "5. Зарегистрировать клиента\n"
                   "6. Показать клиентов\n"
+                  "7. Выдать игру\n"
+                  "8. Принять возврат\n"
                   "0. Выйти\n";
 
         try {
@@ -80,13 +83,13 @@ void runConsole(CatalogService& catalog, ClientService& clients,
                 const auto id = catalog.addGame(title, description);
                 output << "Игра добавлена. Номер #" << id << '\n';
             } else if (choice == "3") {
-                const auto id = readGameId(input, output);
+                const auto id = readId(input, output, "Номер игры: ");
                 const auto title = readLine(input, output, "Новое название: ");
                 const auto description = readLine(input, output, "Новое описание: ");
                 catalog.editGame(id, title, description);
                 output << "Игра обновлена.\n";
             } else if (choice == "4") {
-                const auto id = readGameId(input, output);
+                const auto id = readId(input, output, "Номер игры: ");
                 catalog.deleteGame(id);
                 output << "Игра удалена из каталога.\n";
             } else if (choice == "5") {
@@ -104,8 +107,17 @@ void runConsole(CatalogService& catalog, ClientService& clients,
                     output << '#' << client.id() << " | " << client.name()
                            << " | " << client.phone() << '\n';
                 }
+            } else if (choice == "7") {
+                const auto gameId = readId(input, output, "Номер игры: ");
+                const auto clientId = readId(input, output, "Номер клиента: ");
+                const auto rentalId = rentals.issueGame(gameId, clientId);
+                output << "Игра выдана. Номер выдачи #" << rentalId << '\n';
+            } else if (choice == "8") {
+                const auto rentalId = readId(input, output, "Номер выдачи: ");
+                rentals.returnGame(rentalId);
+                output << "Возврат оформлен.\n";
             } else {
-                output << "Выберите пункт от 0 до 6.\n";
+                output << "Выберите пункт от 0 до 8.\n";
             }
         } catch (const EndOfInput&) {
             output << '\n';
